@@ -7,6 +7,16 @@ beforeAll(() => {
 });
 
 describe("session et mot de passe", () => {
+  it("fonctionne sans SESSION_SECRET (clé dérivée du mot de passe)", async () => {
+    const saved = process.env.SESSION_SECRET;
+    delete process.env.SESSION_SECRET;
+    const v = await createSessionValue(1_000);
+    expect(await verifySessionValue(v, 2_000)).toBe(true);
+    process.env.APP_PASSWORD = "autre mot de passe";
+    expect(await verifySessionValue(v, 2_000)).toBe(false); // changer le mot de passe invalide les sessions
+    process.env.APP_PASSWORD = "mon mot de passe";
+    process.env.SESSION_SECRET = saved;
+  });
   it("accepte une session valide et refuse une session falsifiée ou expirée", async () => {
     const v = await createSessionValue(1_000);
     expect(await verifySessionValue(v, 2_000)).toBe(true);

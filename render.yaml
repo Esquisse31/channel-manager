@@ -12,8 +12,6 @@ services:
         sync: false
       - key: APP_PASSWORD
         sync: false
-      - key: SESSION_SECRET
-        generateValue: true
       - key: PUBLIC_URL
         sync: false # https://….onrender.com
       - key: SYNC_INTERVAL_MINUTES

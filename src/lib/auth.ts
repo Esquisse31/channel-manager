@@ -6,8 +6,12 @@ const enc = new TextEncoder();
 
 function secret(): string {
   const s = process.env.SESSION_SECRET;
-  if (!s || s.length < 16) throw new Error("SESSION_SECRET manquant ou trop court dans le fichier .env");
-  return s;
+  if (s && s.length >= 16) return s;
+  // Sans SESSION_SECRET : clé dérivée du mot de passe (et du jeton Turso s'il existe).
+  // Changer le mot de passe déconnecte donc toutes les sessions, ce qui est voulu.
+  const pw = process.env.APP_PASSWORD;
+  if (!pw) throw new Error("APP_PASSWORD manquant : définissez un mot de passe (fichier .env ou variables de l'hébergeur).");
+  return `cm-session-v1|${pw}|${process.env.TURSO_AUTH_TOKEN ?? ""}|${process.env.DATABASE_URL ?? ""}`;
 }
 
 async function hmac(data: string): Promise<string> {
