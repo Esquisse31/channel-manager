@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "channel-manager-turso-test",
+      "runtimeExecutable": "/bin/zsh",
+      "runtimeArgs": ["-c", "export PATH=$HOME/.local/node/bin:$PATH DB_DRIVER=libsql DATABASE_URL=file:./data/libsql-test.db APP_PASSWORD=test PUBLIC_URL=http://localhost:3002 && exec npx next dev -p 3002"],
+      "port": 3002
+    }
+  ]
+}

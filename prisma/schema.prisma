@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Property {
+  id                 Int           @id @default(autoincrement())
+  name               String
+  address            String        @default("")
+  capacity           Int           @default(2)
+  checkInTime        String        @default("16:00")
+  checkOutTime       String        @default("11:00")
+  airbnbCommission   Float         @default(15)
+  bookingCommission  Float         @default(17)
+  cleaningFee        Float         @default(0)
+  // Conseils de prix
+  basePrice          Float         @default(110)
+  minPrice           Float         @default(70)
+  maxPrice           Float         @default(170)
+  weekendPct         Float         @default(15)
+  monthPcts          String        @default("[-10,-10,0,5,10,15,30,30,10,0,-10,0]")
+  lastMinuteDays     Int           @default(14)
+  lastMinutePct      Float         @default(20)
+  orphanPct          Float         @default(10)
+  bookingMarkupPct   Float         @default(0)
+  targetOccupancy    Float         @default(75)
+  priceEvents        String        @default("[]")
+  exportTokenAirbnb  String        @unique
+  exportTokenBooking String        @unique
+  createdAt          DateTime      @default(now())
+  feeds              Feed[]
+  reservations       Reservation[]
+}
+
+model Feed {
+  id            Int           @id @default(autoincrement())
+  propertyId    Int
+  property      Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  platform      String // AIRBNB | BOOKING
+  url           String
+  lastSyncAt    DateTime?
+  lastSuccessAt DateTime?
+  lastStatus    String? // OK | ERROR
+  lastError     String?
+  lastCount     Int?
+  createdAt     DateTime      @default(now())
+  logs          SyncLog[]
+  reservations  Reservation[]
+
+  @@unique([propertyId, platform])
+}
+
+model SyncLog {
+  id         Int      @id @default(autoincrement())
+  feedId     Int
+  feed       Feed     @relation(fields: [feedId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  status     String // OK | ERROR
+  message    String   @default("")
+  added      Int      @default(0)
+  updated    Int      @default(0)
+  cancelled  Int      @default(0)
+  durationMs Int      @default(0)
+}
+
+model Reservation {
+  id          Int       @id @default(autoincrement())
+  propertyId  Int
+  property    Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  source      String // AIRBNB | BOOKING | DIRECT | BLOCK
+  feedId      Int?
+  feed        Feed?     @relation(fields: [feedId], references: [id], onDelete: SetNull)
+  uid         String?
+  isBlock     Boolean   @default(false) // blocage importé ("Not available")
+  startDate   String // AAAA-MM-JJ (arrivée)
+  endDate     String // AAAA-MM-JJ (départ, exclu)
+  status      String    @default("CONFIRMED") // CONFIRMED | CANCELLED
+  summary     String    @default("")
+  description String    @default("")
+  platformUrl String    @default("")
+  phoneLast4  String    @default("")
+  guestName   String    @default("")
+  guestsCount Int?
+  phone       String    @default("")
+  email       String    @default("")
+  amount      Float?
+  commission  Float?
+  notes       String    @default("")
+  lastSeenAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  cleaning    Cleaning?
+
+  @@unique([feedId, uid])
+  @@index([propertyId, startDate])
+}
+
+model Cleaning {
+  id            Int         @id @default(autoincrement())
+  reservationId Int         @unique
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  date          String?
+  status        String      @default("TODO") // TODO | DONE
+  assignee      String      @default("")
+  notes         String      @default("")
+}
+
+model MessageTemplate {
+  id        Int    @id @default(autoincrement())
+  name      String
+  body      String
+  sortOrder Int    @default(0)
+}
