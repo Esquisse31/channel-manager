@@ -24,13 +24,15 @@ export async function receiveEmail(p: InboundPayload) {
   if (!parsed && platform === "BOOKING") {
     status = "UNREADABLE";
     message = "Format Booking pas encore pris en charge.";
-  } else if (parsed && !parsed.startDate) {
+  } else if (parsed && !parsed.startDate && !parsed.code) {
     status = "UNREADABLE";
     message = "Dates introuvables dans l'e-mail.";
   } else if (parsed) {
     status = "PENDING";
     message = "En attente : la réservation n'est pas encore arrivée par la synchro iCal.";
   }
+  // Un e-mail non lu est gardé (texte seul) pour être relu automatiquement plus tard.
+  if (status === "UNREADABLE") base.data = JSON.stringify({ body: p.body.slice(0, 30_000) });
   const row = await db.inboundEmail.upsert({
     where: { messageId: p.messageId },
     create: { messageId: p.messageId, ...base, status, message },
@@ -58,8 +60,22 @@ export async function applyEmail(id: number) {
   return { status: "APPLIED", message };
 }
 
-/** Après chaque synchro : retente les e-mails arrivés avant leur réservation. */
+/** Après chaque synchro : retente les e-mails en attente, et relit ceux qui n'avaient pas pu être lus. */
 export async function retryPendingEmails() {
+  const unreadable = await db.inboundEmail.findMany({ where: { status: "UNREADABLE" } });
+  for (const u of unreadable) {
+    const saved = JSON.parse(u.data) as { body?: string } & Partial<ParsedReservationEmail>;
+    if (!saved.body) {
+      // Ancien e-mail sans texte gardé : s'il a un code de confirmation, on peut quand même le rapprocher.
+      if (saved.code && saved.platform) {
+        await db.inboundEmail.update({ where: { id: u.id }, data: { status: "PENDING" } });
+        await applyEmail(u.id);
+      }
+      continue;
+    }
+    const body = saved.body;
+    await receiveEmail({ messageId: u.messageId, from: u.sender, subject: u.subject, date: u.receivedAt.toISOString(), body });
+  }
   const pending = await db.inboundEmail.findMany({ where: { status: "PENDING" }, select: { id: true } });
   for (const p of pending) await applyEmail(p.id);
 }

@@ -173,3 +173,22 @@ describe("e-mails Booking", () => {
     expect(parseBookingEmail("Votre facture Booking.com", "")).toBeNull();
   });
 });
+
+describe("variantes de mise en page Gmail", () => {
+  const ref = new Date("2026-11-27T18:09:00Z");
+  it("dates côte à côte dans un tableau", () => {
+    const body = BODY.replace(/Arrivée[\s\S]*?Voyageurs/, "Arrivée Départ\nven. 27 nov. dim. 29 nov.\n20:00 11:00\nVoyageurs");
+    const r = parseAirbnbEmail(SUBJECT, body, ref)!;
+    expect([r.startDate, r.endDate]).toEqual(["2026-11-27", "2026-11-29"]);
+  });
+  it("secours : titre + nombre de nuits", () => {
+    const body = BODY.replace(/Arrivée[\s\S]*?Voyageurs/, "Voyageurs");
+    const r = parseAirbnbEmail(SUBJECT, body, ref)!;
+    expect([r.startDate, r.endDate]).toEqual(["2026-11-27", "2026-11-29"]);
+  });
+  it("tout en majuscules et avec astérisques", () => {
+    const body = BODY.replace("Arrivée", "*ARRIVÉE*").replace("Départ", "*DÉPART*");
+    const r = parseAirbnbEmail(SUBJECT, body, ref)!;
+    expect([r.startDate, r.endDate]).toEqual(["2026-11-27", "2026-11-29"]);
+  });
+});

@@ -81,16 +81,33 @@ export function parseAirbnbEmail(subject: string, body: string, receivedAt: Date
   let guestName = (s.match(/:\s*(.+?)\s+arrive/i) || [])[1] ?? "";
   if (!guestName) guestName = (s.match(/:\s*(.+?)\s*$/) || [])[1] ?? "";
 
-  const arr = after(ls, /^arrivée$/i);
-  const dep = after(ls, /^départ$/i);
-  const startDate = arr ? frenchDayMonth(arr, receivedAt) : null;
-  let endDate = dep ? frenchDayMonth(dep, receivedAt) : null;
+  // Dates : on cherche les "ven. 27 nov." qui suivent l'intitulé "Arrivée", quelle que soit la mise en page
+  // (Gmail peut les mettre sur des lignes différentes, ou côte à côte).
+  const DATE_RE = /(?:lun|mar|mer|jeu|ven|sam|dim)[a-z]*\.?\s+\d{1,2}\s+[a-zéû]+\.?(?:\s+\d{4})?/gi;
+  const flat = ls.join("\n");
+  const arrIdx = flat.search(/arrivée|check-in/i);
+  const datesAfter = arrIdx >= 0 ? flat.slice(arrIdx).match(DATE_RE) ?? [] : [];
+  let startDate = datesAfter[0] ? frenchDayMonth(datesAfter[0], receivedAt) : null;
+  let endDate = datesAfter[1] ? frenchDayMonth(datesAfter[1], receivedAt) : null;
+  // Secours : date d'arrivée dans le titre ("arrive le 27 nov.") + nombre de nuits ("x 2 nuits").
+  if (!startDate) {
+    const subj = s.match(/arrive le\s+(\d{1,2}\s+[a-zéû]+\.?(?:\s+\d{4})?)/i);
+    if (subj) startDate = frenchDayMonth(subj[1], receivedAt);
+  }
+  if (startDate && !endDate) {
+    const nights = body.match(/x\s*(\d+)\s*nuits?/i) ?? body.match(/pour\s+(\d+)\s*nuits?/i);
+    if (nights) {
+      const d = new Date(startDate + "T00:00:00Z");
+      d.setUTCDate(d.getUTCDate() + Number(nights[1]));
+      endDate = d.toISOString().slice(0, 10);
+    }
+  }
   if (startDate && endDate && endDate <= startDate) {
     // départ en début d'année suivante
     endDate = `${Number(endDate.slice(0, 4)) + 1}${endDate.slice(4)}`;
   }
 
-  const guestsLine = after(ls, /^voyageurs$/i) ?? "";
+  const guestsLine = after(ls, /^voyageurs$/i) ?? (flat.match(/\d+\s*adultes?[^\n]*/i) || [""])[0];
   const guestNums = [...guestsLine.matchAll(/(\d+)\s*(adulte|enfant|bébé|voyageur)/gi)]
     .filter((g) => !/bébé/i.test(g[2]))
     .map((g) => Number(g[1]));
