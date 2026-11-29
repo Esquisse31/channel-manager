@@ -144,3 +144,32 @@ describe("rapprochement e-mail ↔ réservation", () => {
     expect(fillFromEmail({ ...base, guestName: "J. Martin", amount: 165 }, parsed)).toEqual({ guestsCount: 2, commission: 31.62 });
   });
 });
+
+import { parseBookingEmail } from "@/lib/email-parse";
+
+describe("e-mails Booking", () => {
+  const subject = "Booking.com - Nouvelle réservation de dernière minute (6596055036, samedi 8 novembre 2025)";
+  const body = "Booking confirmation — 6596055036\nhttps://admin.booking.com/hotel/hoteladmin/extranet_ng/manage/booking.html?res_id=6596055036&hotel_id=1&lang=fr&from_confirmation_email=1\nCordialement";
+
+  it("extrait le numéro, la date d'arrivée et le lien Extranet", () => {
+    expect(parseBookingEmail(subject, body)).toMatchObject({
+      platform: "BOOKING",
+      kind: "CONFIRMED",
+      code: "6596055036",
+      startDate: "2025-11-08",
+      endDate: null,
+      link: "https://admin.booking.com/hotel/hoteladmin/extranet_ng/manage/booking.html?res_id=6596055036&hotel_id=1&lang=fr&from_confirmation_email=1",
+    });
+  });
+
+  it("rattache à la réservation Booking qui arrive ce jour-là et ajoute n° + lien", () => {
+    const p = parseBookingEmail(subject, body)!;
+    const c: Candidate = { id: 9, source: "BOOKING", status: "CONFIRMED", startDate: "2025-11-08", endDate: "2025-11-10", platformUrl: "", guestName: "", guestsCount: null, amount: null, commission: null, notes: "" };
+    expect(matchReservation(p, [c])?.id).toBe(9);
+    expect(fillFromEmail(c, p)).toEqual({ platformUrl: p.link, notes: "Réservation Booking n° 6596055036" });
+  });
+
+  it("ignore les autres e-mails Booking", () => {
+    expect(parseBookingEmail("Votre facture Booking.com", "")).toBeNull();
+  });
+});

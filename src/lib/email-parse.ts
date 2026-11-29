@@ -12,6 +12,7 @@ export type ParsedReservationEmail = {
   amount: number | null; // montant brut pour l'hôte (nuits + ménage), hors taxes
   commission: number | null; // frais de service de la plateforme
   net: number | null; // ce que l'hôte touche
+  link?: string | null; // lien vers la réservation sur la plateforme
 };
 
 const MONTHS: Record<string, number> = {
@@ -127,8 +128,37 @@ export function parseAirbnbEmail(subject: string, body: string, receivedAt: Date
   return { platform: "AIRBNB", kind: cancelled ? "CANCELLED" : "CONFIRMED", code, guestName, startDate, endDate, guests, amount, commission, net };
 }
 
+/**
+ * Booking n'envoie dans ses e-mails que le numéro de réservation et la date d'arrivée
+ * (ex. « Nouvelle réservation de dernière minute (6596055036, samedi 8 novembre 2025) »).
+ */
+export function parseBookingEmail(subject: string, body: string): ParsedReservationEmail | null {
+  const s = subject.replace(/\s+/g, " ");
+  const cancelled = /annul/i.test(s);
+  if (!cancelled && !/réservation|reservation/i.test(s)) return null;
+  const m = s.match(/\((\d{6,}),\s*[a-zéû]+\.?\s+(\d{1,2})\s+([a-zéû]+)\.?\s+(\d{4})\)/i);
+  if (!m) return null;
+  const month = MONTHS[m[3].toLowerCase()];
+  if (!month) return null;
+  const startDate = `${m[4]}-${String(month).padStart(2, "0")}-${String(Number(m[2])).padStart(2, "0")}`;
+  const link = (body.match(/https:\/\/admin\.booking\.com\/hotel\/hoteladmin\/extranet_ng\/manage\/booking\.html\?\S+/) || [])[0] ?? null;
+  return {
+    platform: "BOOKING",
+    kind: cancelled ? "CANCELLED" : "CONFIRMED",
+    code: m[1],
+    guestName: "",
+    startDate,
+    endDate: null,
+    guests: null,
+    amount: null,
+    commission: null,
+    net: null,
+    link,
+  };
+}
+
 export function parseReservationEmail(from: string, subject: string, body: string, receivedAt: Date): ParsedReservationEmail | null {
   if (/airbnb/i.test(from)) return parseAirbnbEmail(subject, body, receivedAt);
-  // Booking : format à confirmer avec un exemple réel.
+  if (/booking\.com/i.test(from)) return parseBookingEmail(subject, body);
   return null;
 }

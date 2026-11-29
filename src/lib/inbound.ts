@@ -24,7 +24,7 @@ export async function receiveEmail(p: InboundPayload) {
   if (!parsed && platform === "BOOKING") {
     status = "UNREADABLE";
     message = "Format Booking pas encore pris en charge.";
-  } else if (parsed && (!parsed.startDate || !parsed.endDate)) {
+  } else if (parsed && !parsed.startDate) {
     status = "UNREADABLE";
     message = "Dates introuvables dans l'e-mail.";
   } else if (parsed) {
@@ -46,13 +46,13 @@ export async function applyEmail(id: number) {
   const parsed = JSON.parse(row.data) as ParsedReservationEmail;
   const candidates = await db.reservation.findMany({
     where: { source: parsed.platform },
-    select: { id: true, source: true, status: true, startDate: true, endDate: true, platformUrl: true, guestName: true, guestsCount: true, amount: true, commission: true },
+    select: { id: true, source: true, status: true, startDate: true, endDate: true, platformUrl: true, guestName: true, guestsCount: true, amount: true, commission: true, notes: true },
   });
   const match = matchReservation(parsed, candidates);
   if (!match) return { status: row.status, message: row.message };
   const data = fillFromEmail(match, parsed);
   if (Object.keys(data).length) await db.reservation.update({ where: { id: match.id }, data });
-  const fields = Object.keys(data).map((k) => ({ guestName: "nom", guestsCount: "voyageurs", amount: "montant", commission: "commission" })[k]);
+  const fields = Object.keys(data).map((k) => ({ guestName: "nom", guestsCount: "voyageurs", amount: "montant", commission: "commission", platformUrl: "lien Booking", notes: "n° de réservation" } as Record<string, string>)[k]);
   const message = fields.length ? `Complété : ${fields.join(", ")}.` : "Réservation déjà complète.";
   await db.inboundEmail.update({ where: { id }, data: { status: "APPLIED", reservationId: match.id, message } });
   return { status: "APPLIED", message };
