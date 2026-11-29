@@ -358,3 +358,11 @@ export async function deletePriceEvent(fd: FormData) {
   await db.property.update({ where: { id }, data: { priceEvents: JSON.stringify(events) } });
   back(`/tarifs?p=${id}`, "Période supprimée.");
 }
+
+/* ---------- E-mails automatiques ---------- */
+
+export async function retryEmails() {
+  const { retryPendingEmails } = await import("@/lib/inbound");
+  await retryPendingEmails();
+  back("/emails", "Rapprochement relancé.");
+}

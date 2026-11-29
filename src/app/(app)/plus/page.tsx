@@ -7,6 +7,7 @@ export default function MorePage() {
     { href: "/calendrier", label: "Calendrier du mois" },
     { href: "/tarifs", label: "Tarifs conseillés" },
     { href: "/statistiques", label: "Statistiques (occupation, revenus)" },
+    { href: "/emails", label: "E-mails automatiques (noms et montants)" },
     { href: "/messages", label: "Modèles de messages" },
     { href: "/logements", label: "Logements & synchronisation" },
     { href: "/export", label: "Export CSV (comptabilité)" },

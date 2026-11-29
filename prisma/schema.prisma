@@ -115,3 +115,20 @@ model MessageTemplate {
   body      String
   sortOrder Int    @default(0)
 }
+
+// E-mails de réservation reçus (Airbnb / Booking) : on ne garde que le résumé utile.
+model InboundEmail {
+  id            Int       @id @default(autoincrement())
+  messageId     String    @unique
+  receivedAt    DateTime
+  sender        String    @default("")
+  subject       String    @default("")
+  platform      String? // AIRBNB | BOOKING
+  status        String // APPLIED | PENDING | IGNORED | UNREADABLE
+  code          String?
+  data          String    @default("{}") // champs extraits (JSON)
+  reservationId Int?
+  message       String    @default("")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}

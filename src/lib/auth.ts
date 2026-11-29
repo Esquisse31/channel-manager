@@ -49,3 +49,13 @@ export async function checkPassword(input: string): Promise<boolean> {
   // On compare les empreintes pour un temps constant quelle que soit la longueur.
   return safeEqual(await hmac(`pw:${input}`), await hmac(`pw:${expected}`));
 }
+
+/** Clé secrète que le script Gmail joint à chaque envoi (dérivée de la configuration, rien à saisir). */
+export async function inboundEmailKey(): Promise<string> {
+  return (await hmac("inbound-email-v1")).slice(0, 32);
+}
+
+export async function checkInboundEmailKey(key: string | null | undefined): Promise<boolean> {
+  if (!key) return false;
+  return safeEqual(key, await inboundEmailKey());
+}

@@ -15,6 +15,7 @@ const ICONS: Record<string, string> = {
   bars: "M4 5h16M4 19h16M7 9h8v2H7zM11 13h8v2h-8z",
   chart: "M4 20V10m6 10V4m6 16v-7m4 7H2",
   euro: "M17 6.5A6 6 0 1 0 17 17.5M5 10h9M5 14h9",
+  mail: "M4 6h16v12H4zM4 7l8 6 8-6",
 };
 
 function Icon({ d }: { d: string }) {
@@ -33,6 +34,7 @@ const ITEMS = [
   { href: "/calendrier", label: "Calendrier du mois", short: "Mois", icon: "cal", mobile: false },
   { href: "/tarifs", label: "Tarifs conseillés", short: "Tarifs", icon: "euro", mobile: false },
   { href: "/statistiques", label: "Statistiques", short: "Stats", icon: "chart", mobile: false },
+  { href: "/emails", label: "E-mails automatiques", short: "E-mails", icon: "mail", mobile: false },
   { href: "/messages", label: "Messages", short: "Messages", icon: "msg", mobile: false },
   { href: "/logements", label: "Logements & synchro", short: "Logements", icon: "house", mobile: false },
   { href: "/export", label: "Export CSV", short: "Export", icon: "file", mobile: false },

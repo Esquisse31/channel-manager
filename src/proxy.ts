@@ -15,5 +15,5 @@ export async function proxy(req: NextRequest) {
 
 export const config = {
   // Tout est protégé sauf : connexion, iCal d'export (jeton secret), point de réveil, fichiers statiques.
-  matcher: ["/((?!connexion|ical/|api/health|_next/|favicon.ico|icon.svg|manifest.webmanifest).*)"],
+  matcher: ["/((?!connexion|ical/|api/health|api/inbound-email|_next/|favicon.ico|icon.svg|manifest.webmanifest).*)"],
 };

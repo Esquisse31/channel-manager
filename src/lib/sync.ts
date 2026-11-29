@@ -88,6 +88,13 @@ export function syncAll(): Promise<SyncResult[]> {
       const feeds = await db.feed.findMany({ select: { id: true } });
       const results: SyncResult[] = [];
       for (const f of feeds) results.push(await syncFeed(f.id));
+      // E-mails de réservation arrivés avant leur réservation : on retente.
+      try {
+        const { retryPendingEmails } = await import("./inbound");
+        await retryPendingEmails();
+      } catch (e) {
+        console.error("[e-mails] Échec du rapprochement :", e);
+      }
       // On garde les 200 derniers journaux par calendrier.
       for (const f of feeds) {
         const old = await db.syncLog.findMany({ where: { feedId: f.id }, orderBy: { id: "desc" }, skip: 200, select: { id: true } });
