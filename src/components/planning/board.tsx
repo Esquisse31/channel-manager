@@ -33,6 +33,9 @@ export function PlanningBoard({
   templates,
   prices = {},
   basePrices = {},
+  view = "frise",
+  month,
+  pid,
 }: {
   start: string;
   days: number;
@@ -42,6 +45,9 @@ export function PlanningBoard({
   templates: BoardTemplate[];
   prices?: Record<number, Record<string, number>>;
   basePrices?: Record<number, number>;
+  view?: "frise" | "mois";
+  month?: string; // AAAA-MM-01, pour la vue Mois
+  pid?: number; // logement affiché en vue Mois
 }) {
   const dates = useMemo(() => Array.from({ length: days }, (_, i) => addDays(start, i)), [start, days]);
   const end = dates[dates.length - 1];
@@ -97,8 +103,28 @@ export function PlanningBoard({
 
   const openStay = stays.find((s) => panel?.kind === "stay" && s.id === panel.id);
 
+  const monthProperty = properties.find((p) => p.id === pid) ?? properties[0];
+
   return (
     <>
+      {view === "mois" && month && monthProperty ? (
+        <MonthGrid
+          month={month}
+          today={today}
+          property={monthProperty}
+          stays={stays.filter((s) => s.propertyId === monthProperty.id)}
+          prices={prices[monthProperty.id] ?? {}}
+          basePrice={basePrices[monthProperty.id]}
+          range={sel?.pid === monthProperty.id ? range : null}
+          openId={panel?.kind === "stay" ? panel.id : null}
+          onDay={(d) => clickDay(monthProperty.id, d)}
+          onHover={setHover}
+          onStay={(id) => {
+            setSel(null);
+            setPanel({ kind: "stay", id });
+          }}
+        />
+      ) : (
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="min-w-max">
           {/* En-tête : jours */}
@@ -192,6 +218,7 @@ export function PlanningBoard({
           })}
         </div>
       </div>
+      )}
 
       {/* Légende */}
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
@@ -274,5 +301,192 @@ export function PlanningBoard({
         </>
       )}
     </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Vue Mois                                                            */
+/* ------------------------------------------------------------------ */
+
+const WEEKDAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+const LANE_H = 24;
+const LANE_TOP = 28;
+
+function addMonth(iso: string, n: number) {
+  const [y, m] = iso.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return d.toISOString().slice(0, 10);
+}
+
+function MonthGrid({
+  month,
+  today,
+  property,
+  stays,
+  prices,
+  basePrice,
+  range,
+  openId,
+  onDay,
+  onHover,
+  onStay,
+}: {
+  month: string;
+  today: string;
+  property: BoardProperty;
+  stays: BoardStay[];
+  prices: Record<string, number>;
+  basePrice?: number;
+  range: string[] | null;
+  openId: number | null;
+  onDay: (d: string) => void;
+  onHover: (d: string | null) => void;
+  onStay: (id: number) => void;
+}) {
+  const next = addMonth(month, 1);
+  const gridStart = addDays(month, -weekdayMon0(month));
+  const weeks = Math.ceil((weekdayMon0(month) + diffDays(month, next)) / 7);
+  const monthStays = stays.filter((s) => s.startDate < next && s.endDate > month).sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+  return (
+    <div>
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/80">
+          {WEEKDAYS.map((d, i) => (
+            <div key={d} className={`py-2 text-center text-[11px] font-semibold uppercase tracking-wide ${i >= 5 ? "text-slate-500" : "text-slate-400"}`}>
+              {d}
+            </div>
+          ))}
+        </div>
+
+        {Array.from({ length: weeks }, (_, w) => {
+          const ws = addDays(gridStart, w * 7);
+          const we = addDays(ws, 7);
+          const weekStays = stays
+            .filter((s) => s.startDate < we && s.endDate > ws)
+            .sort((a, b) => a.startDate.localeCompare(b.startDate) || Number(a.importedBlock) - Number(b.importedBlock));
+          // Une ligne ("couloir") par séjour qui en chevauche un autre.
+          const lanes: BoardStay[][] = [];
+          for (const s of weekStays) {
+            const lane = lanes.find((l) => l.every((o) => o.endDate <= s.startDate || o.startDate >= s.endDate));
+            if (lane) lane.push(s);
+            else lanes.push([s]);
+          }
+          const height = Math.max(96, LANE_TOP + lanes.length * LANE_H + 22);
+          return (
+            <div key={ws} className="relative border-b border-slate-100 last:border-0" style={{ height }} onMouseLeave={() => onHover(null)}>
+              <div className="absolute inset-0 grid grid-cols-7">
+                {Array.from({ length: 7 }, (_, d) => {
+                  const day = addDays(ws, d);
+                  const inMonth = day >= month && day < next;
+                  const isToday = day === today;
+                  const past = day < today;
+                  const inSel = range && day >= range[0] && day <= range[1];
+                  const price = prices[day];
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      onClick={() => onDay(day)}
+                      onMouseEnter={() => onHover(day)}
+                      aria-label={`${formatDateFR(day)}${price != null ? `, libre, prix conseillé ${price} €` : ""}`}
+                      className={`relative border-r border-slate-100 text-left transition-colors last:border-r-0 ${
+                        inSel ? "bg-amber-100" : d >= 5 ? "bg-slate-50/70 hover:bg-amber-50" : "hover:bg-amber-50"
+                      } ${inMonth ? "" : "bg-slate-50/40"}`}
+                    >
+                      <span
+                        className={`absolute left-1.5 top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs tabular-nums sm:left-2 sm:text-[13px] ${
+                          isToday ? "bg-slate-900 font-semibold text-white" : inMonth ? (past ? "text-slate-400" : "font-medium text-slate-700") : "text-slate-300"
+                        }`}
+                      >
+                        {Number(day.slice(8))}
+                      </span>
+                      {price != null && inMonth && (
+                        <span
+                          className={`absolute bottom-1 right-1.5 text-[10px] font-medium tabular-nums sm:bottom-1.5 sm:right-2 sm:text-[11px] ${
+                            basePrice != null && price < basePrice ? "text-emerald-600" : basePrice != null && price > basePrice ? "text-amber-600" : "text-slate-400"
+                          }`}
+                        >
+                          {price} €
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="pointer-events-none absolute inset-x-0" style={{ top: LANE_TOP }}>
+                {lanes.map((lane, li) => (
+                  <div key={li} className="relative" style={{ height: LANE_H }}>
+                    {lane.map((s) => {
+                      const startsHere = s.startDate >= ws;
+                      // Barre du milieu du jour d'arrivée au milieu du jour de départ (coupée au bord de la semaine).
+                      const from = startsHere ? diffDays(ws, s.startDate) + 0.5 : 0;
+                      const rawTo = diffDays(ws, s.endDate) + 0.5;
+                      const to = Math.min(7, rawTo);
+                      const endsHere = rawTo <= 7.5;
+                      const thin = s.importedBlock || s.echo;
+                      const label = stayLabel(s);
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => onStay(s.id)}
+                          title={`${label} — ${formatDateFR(s.startDate)} → ${formatDateFR(s.endDate)} (${s.nights} nuit${s.nights > 1 ? "s" : ""})`}
+                          className={`pointer-events-auto absolute flex items-center gap-1 overflow-hidden whitespace-nowrap px-1.5 text-[11px] font-semibold shadow-sm transition hover:brightness-110 sm:px-2 sm:text-xs ${barClass(s)} ${
+                            startsHere ? "rounded-l-full" : ""
+                          } ${endsHere ? "rounded-r-full" : ""} ${openId === s.id ? "outline outline-2 outline-offset-1 outline-slate-900" : ""}`}
+                          style={{ left: `calc(${(from / 7) * 100}% + 2px)`, width: `calc(${((to - from) / 7) * 100}% - 4px)`, top: thin ? 6 : 1, height: thin ? 12 : LANE_H - 4 }}
+                        >
+                          {!thin && (
+                            <>
+                              {s.conflict && <span aria-hidden>⚠</span>}
+                              {startsHere && <span aria-hidden className="text-[10px] opacity-80">→</span>}
+                              <span className="truncate">{label}</span>
+                              {startsHere && (
+                                <span className="hidden truncate font-normal opacity-85 md:inline">
+                                  {[`${s.nights} n.`, s.amount != null ? eurShort(s.amount) : null].filter(Boolean).join(" · ")}
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Liste des séjours du mois : pratique sur téléphone */}
+      <div className="mt-4">
+        <h3 className="mb-2 text-sm font-semibold text-slate-700">Séjours du mois · {property.name}</h3>
+        {monthStays.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">Aucun séjour ce mois-ci.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+            {monthStays.map((s) => (
+              <li key={s.id}>
+                <button type="button" onClick={() => onStay(s.id)} className={`flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-slate-50 ${s.conflict ? "bg-red-50" : ""}`}>
+                  <span className={`h-8 w-1.5 shrink-0 rounded-full ${s.importedBlock || s.echo ? "bg-slate-300" : barClass(s).split(" ").find((c) => c.startsWith("bg-")) ?? "bg-slate-400"}`} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{stayLabel(s)}</span>
+                    <span className="block text-xs text-slate-500">
+                      {formatDateFR(s.startDate, false)} → {formatDateFR(s.endDate, false)} · {s.nights} nuit{s.nights > 1 ? "s" : ""}
+                      {s.guestsCount ? ` · ${s.guestsCount} pers.` : ""}
+                    </span>
+                  </span>
+                  {s.conflict && <span className="chip bg-red-600 text-white">Double résa</span>}
+                  {s.amount != null && <span className="shrink-0 font-semibold tabular-nums">{eurShort(s.amount)}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
   );
 }

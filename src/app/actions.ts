@@ -196,7 +196,7 @@ export async function deleteReservation(fd: FormData) {
   const r = await db.reservation.findUniqueOrThrow({ where: { id } });
   if (r.feedId) back(`/reservations/${id}`, "Une réservation importée ne peut pas être supprimée : elle reviendrait à la prochaine synchro.", "err");
   await db.reservation.delete({ where: { id } });
-  back(r.source === "BLOCK" ? "/calendrier" : "/reservations", r.source === "BLOCK" ? "Blocage supprimé." : "Réservation supprimée.");
+  back(r.source === "BLOCK" ? "/planning" : "/reservations", r.source === "BLOCK" ? "Blocage supprimé." : "Réservation supprimée.");
 }
 
 /* ---------- Ménages ---------- */

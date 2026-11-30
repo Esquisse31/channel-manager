@@ -4,7 +4,6 @@ import { PageHeader } from "@/components/ui";
 
 export default function MorePage() {
   const links = [
-    { href: "/calendrier", label: "Calendrier du mois" },
     { href: "/tarifs", label: "Tarifs conseillés" },
     { href: "/statistiques", label: "Statistiques (occupation, revenus)" },
     { href: "/emails", label: "E-mails automatiques (noms et montants)" },

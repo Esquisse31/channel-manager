@@ -28,10 +28,9 @@ function Icon({ d }: { d: string }) {
 
 const ITEMS = [
   { href: "/", label: "Aujourd'hui", short: "Aujourd'hui", icon: "home", mobile: true },
-  { href: "/planning", label: "Planning", short: "Planning", icon: "bars", mobile: true },
+  { href: "/planning", label: "Planning", short: "Planning", icon: "cal", mobile: true },
   { href: "/reservations", label: "Réservations", short: "Résas", icon: "list", mobile: true },
   { href: "/menages", label: "Ménages", short: "Ménages", icon: "broom", mobile: true },
-  { href: "/calendrier", label: "Calendrier du mois", short: "Mois", icon: "cal", mobile: false },
   { href: "/tarifs", label: "Tarifs conseillés", short: "Tarifs", icon: "euro", mobile: false },
   { href: "/statistiques", label: "Statistiques", short: "Stats", icon: "chart", mobile: false },
   { href: "/emails", label: "E-mails automatiques", short: "E-mails", icon: "mail", mobile: false },

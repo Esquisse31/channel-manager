@@ -16,7 +16,7 @@ export default async function NewReservationPage({ searchParams }: { searchParam
 
   return (
     <>
-      <div className="mb-2 text-sm"><Link href="/calendrier" className="text-slate-500 hover:underline">← Calendrier</Link></div>
+      <div className="mb-2 text-sm"><Link href="/planning" className="text-slate-500 hover:underline">← Planning</Link></div>
       <PageHeader title={isBlock ? "Bloquer des dates" : "Nouvelle réservation directe"} />
       <Flash ok={sp(q.ok)} err={sp(q.err)} />
       <div className="mb-4">
